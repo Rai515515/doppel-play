@@ -1,0 +1,17 @@
+{
+  "name": "Doppel — your clone learns how you play",
+  "short_name": "Doppel",
+  "description": "A neon arena shooter where every player has an AI clone that studies their style. Capture clones, build a deck and fight friends.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#05060f",
+  "theme_color": "#05060f",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

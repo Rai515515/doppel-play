@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data: blob:; font-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#05060f">
+<meta name="description" content="Doppel: a neon arena shooter where every player has an AI clone that learns how they play. Capture clones, build a deck and fight friends.">
+<title>Doppel — your clone learns how you play</title>
+<link rel="icon" href="icons/favicon-64.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preload" href="fonts/LilitaOne.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/style.css">
+<!-- Engine is vendored so the game runs offline and does not depend on a CDN. -->
+<script src="vendor/phaser.min.js"></script>
+</head>
+<body>
+<div id="game" role="img" aria-label="Arena"></div>
+
+<!-- in-match HUD + touch controls (never zoomed or tilted with the arena) -->
+<div id="hud" class="hidden">
+  <div id="controls"></div>
+  <div class="hudtop">
+    <div class="side blue"><div class="n outline" id="nm-blue">You</div><div class="t" id="tr-blue"></div><div class="pips" id="pips-blue"></div><b class="sc" id="sc-blue">0</b></div>
+    <div class="clock"><b class="outline" id="timer">2:00</b><small id="goal">FIRST TO 3</small></div>
+    <div class="side red"><div class="n outline" id="nm-red">Bot</div><div class="t" id="tr-red"></div><div class="pips" id="pips-red"></div><b class="sc" id="sc-red">0</b></div>
+  </div>
+  <button id="quit" class="tap" aria-label="Leave match">✕</button>
+  <button id="pausebtn" class="tap" aria-label="Pause">⏸</button>
+  <div id="offscreen"></div>
+  <button id="skillbtn" aria-label="Skill"><span class="outline" id="skill-name">SKILL</span></button>
+  <button id="superbtn" aria-label="Super"><span class="outline">SUPER</span></button>
+  <div id="banner"></div>
+  <div id="respawn" class="hidden"></div>
+  <div id="vignette"></div>
+  <div id="tray">
+    <div id="energy"><div id="energy-fill"></div><div id="energy-ticks"></div><b id="energy-num" class="outline">4</b></div>
+    <div id="hand"></div>
+  </div>
+  <div id="deskhint">WASD move · attacks are automatic · Q skill · E Super · drag cards or press 1–4</div>
+</div>
+
+<!-- menus -->
+<div id="menus">
+  <img id="menubg" src="assets/bg_home.jpg" alt="">
+  <header class="top" id="topbar">
+    <div class="lvl" id="t-lvl"><b class="outline" id="h-level">1</b></div>
+    <button class="who tap" id="t-who"><span class="nm outline" id="h-name">Player</span><span class="tr"><img src="assets/ic_trophy.png" alt=""> <b id="h-trophies">0</b></span></button>
+    <div class="cur"><img src="assets/ic_coin.png" alt=""><b class="outline" id="h-coins">0</b><button class="plus tap" data-plus aria-label="Earn coins">+</button></div>
+    <div class="cur"><i class="gem"></i><b class="outline" id="h-shards">0</b><button class="plus tap" data-plus aria-label="Earn shards">+</button></div>
+    <button class="gearb tap" id="b-settings" aria-label="Settings"><img src="assets/ic_gear.png" alt=""></button>
+  </header>
+
+  <section id="home" class="screen tabbed">
+    <button class="btn small green tap hidden" id="update">New version ready — tap to restart</button>
+    <button class="road tap" id="b-road"><img src="assets/ic_trophy.png" alt=""><div class="bar"><i id="road-fill"></i></div><span class="nx" id="road-next"></span></button>
+    <div class="stage panel">
+      <div class="ptitle" id="h-arena">NEON YARD</div>
+      <div class="mode-sw">
+        <button class="arr tap" id="m-prev" aria-label="Previous mode">‹</button>
+        <div class="mt"><div class="outline" id="h-mode">DUEL</div><small id="h-diff"></small></div>
+        <button class="arr tap" id="m-next" aria-label="Next mode">›</button>
+      </div>
+      <div class="dots" id="modes"><button data-m="duel" aria-label="Duel"></button><button data-m="duo" aria-label="Mirror Duo"></button><button data-m="survival" aria-label="Survival"></button><button data-m="core" aria-label="Core Rush"></button></div>
+      <div class="hero">
+        <img class="watermark" src="assets/logo.png" alt="" aria-hidden="true">
+        <div class="pad"></div>
+        <img id="h-portrait" alt="">
+        <div class="pw"><div class="outline" id="h-bname">Blaster</div><small id="h-blevel">Power 1</small></div>
+        <button class="chg tap" id="b-brawlers">Change ⇄</button>
+      </div>
+      <div class="desc" id="h-desc"></div>
+      <div id="friend-card" class="friend hidden">
+        <div class="ft outline" id="friend-title">Fight X's clone</div>
+        <div class="sub" id="friend-sub"></div>
+        <div class="row"><button class="btn small yellow tap" id="b-friend">Fight!</button><button class="btn small ghost tap" id="b-friend-x">Dismiss</button></div>
+      </div>
+    </div>
+    <div class="ways"><button class="btn small yellow tap" id="b-campaign">🏆 Campaign</button><button class="btn small purple tap" id="b-modes">All modes</button></div>
+    <button class="battle tap" id="b-ladder"><div class="bt">BATTLE</div><small id="h-play">+8 / −5 trophies</small></button>
+    <div class="mini">
+      <button class="tap" id="b-clone"><span class="mi">🪞</span><span>My clone<br><small id="h-clone">not trained yet</small></span><span class="go">Fight</span></button>
+      <button class="tap cyanb" id="b-deck"><span class="mi">🃏</span><span>Deck<br><small id="h-deck">8 cards</small></span><span class="go">Edit</span></button>
+    </div>
+  </section>
+
+  <section id="select" class="screen tabbed">
+    <h2 class="sh outline">Brawlers <small><span class="s-trophies">0</span> trophies</small></h2>
+    <div class="scroll"><div class="blist" id="cards"></div></div>
+  </section>
+
+  <section id="skins" class="screen tabbed">
+    <h2 class="sh outline">Skins <small>shards ◆ or coins</small></h2>
+    <div class="scroll"><div class="skgrid" id="skgrid"></div></div>
+  </section>
+
+  <section id="deck" class="screen tabbed">
+    <div class="seg2"><button class="on" data-go="deck">Deck</button><button data-go="collection">Collection</button></div>
+    <div class="hint" id="deck-info"></div>
+    <div class="scroll">
+      <div class="deckslots" id="deckslots"></div>
+      <div class="hint">Tap a card to add it to your deck or take it out.</div>
+      <div class="cgrid" id="deckpool"></div>
+    </div>
+  </section>
+
+  <section id="collection" class="screen tabbed">
+    <div class="seg2"><button data-go="deck">Deck</button><button class="on" data-go="collection">Collection</button></div>
+    <div class="scroll">
+      <div class="clone-card panel cyan" id="clone-card"></div>
+      <form class="pastelink" id="paste-link">
+        <input id="paste-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Friend's clone link" placeholder="Paste a friend's clone link">
+        <button class="btn small yellow tap" type="submit">Open</button>
+      </form>
+      <div class="hint" id="col-info"></div>
+      <div class="cgrid big" id="colgrid"></div>
+    </div>
+  </section>
+
+  <section id="quests" class="screen tabbed">
+    <div class="seg2"><button class="on" data-go="quests">Quests</button><button data-go="road">Trophy Road</button></div>
+    <div class="hint" id="q-reset"></div>
+    <div class="scroll"><div class="qlist" id="qlist"></div></div>
+  </section>
+
+  <section id="road" class="screen tabbed">
+    <div class="seg2"><button data-go="quests">Quests</button><button class="on" data-go="road">Trophy Road</button></div>
+    <div class="hint" id="road-info"></div>
+    <div class="scroll" id="roadscroll"><div class="roadtrack" id="roadtrack"></div></div>
+  </section>
+
+  <section id="settings" class="screen">
+    <div class="shead"><button class="back tap" id="set-back" aria-label="Back">‹</button><h2 class="outline">Settings</h2></div>
+    <div class="scroll">
+      <div class="setgrid panel cyan">
+        <label for="set-name">Player name</label><input id="set-name" maxlength="16" autocomplete="off" spellcheck="false">
+        <label>Joystick size</label><div role="group" aria-label="Joystick size" class="seg" id="set-stick"><button data-v="S">S</button><button data-v="M">M</button><button data-v="L">L</button></div>
+        <label for="set-sens">Super aim sensitivity <small id="set-sens-v">1.0×</small></label><input type="range" id="set-sens" min="0.5" max="2" step="0.1">
+        <label for="set-lefty">Left-handed <small>(SUPER on the left)</small></label><button class="toggle" id="set-lefty"></button>
+        <label for="set-combatcam">Combat camera <small>(zoom + tilt in fights)</small></label><button class="toggle" id="set-combatcam"></button>
+        <label for="set-shake">Screen shake</label><button class="toggle" id="set-shake"></button>
+        <label for="set-sound">Sound effects</label><button class="toggle" id="set-sound"></button>
+        <label for="set-music">Music</label><button class="toggle" id="set-music"></button>
+        <label for="set-glow">Glow effects <small>(turn off on slow phones)</small></label><button class="toggle" id="set-glow"></button>
+        <label>Graphics quality <small id="set-quality-v"></small></label><div role="group" aria-label="Graphics quality" class="seg" id="set-quality"><button data-v="auto">Auto</button><button data-v="low">Low</button><button data-v="medium">Med</button><button data-v="high">High</button></div>
+        <label for="set-motion">Reduce motion <small>(no shake, tilt or slow-mo)</small></label><button class="toggle" id="set-motion"></button>
+        <label for="set-contrast">High contrast <small>(yellow enemies)</small></label><button class="toggle" id="set-contrast"></button>
+        <label for="set-mastervol">Overall volume</label><input type="range" id="set-mastervol" min="0" max="1" step="0.05">
+        <label for="set-sfxvol">Effects volume</label><input type="range" id="set-sfxvol" min="0" max="1" step="0.05">
+        <label for="set-musicvol">Music volume</label><input type="range" id="set-musicvol" min="0" max="1" step="0.05">
+        <label for="set-bigtext">Large text</label><button class="toggle" id="set-bigtext"></button>
+        <label for="set-keyup">Move up key</label><button class="btn small ghost tap" id="set-keyup">W</button>
+        <label for="set-keydown">Move down key</label><button class="btn small ghost tap" id="set-keydown">S</button>
+        <label for="set-keyleft">Move left key</label><button class="btn small ghost tap" id="set-keyleft">A</button>
+        <label for="set-keyright">Move right key</label><button class="btn small ghost tap" id="set-keyright">D</button>
+        <label for="set-keyskill">Skill key</label><button class="btn small ghost tap" id="set-keyskill">Q</button>
+        <label for="set-keysuper">Super key <small>(Space always works)</small></label><button class="btn small ghost tap" id="set-keysuper">E</button>
+        <label for="set-tutorial">Tutorial</label><button class="btn small green tap" id="set-tutorial">Replay tutorial</button>
+        <label for="set-export">Back up progress <small>(save file)</small></label><button class="btn small blue tap" id="set-export">Export</button>
+        <label for="set-import">Restore <small>(replaces this save)</small></label><button class="btn small ghost tap" id="set-import">Import</button>
+        <input type="file" id="set-file" accept="application/json,.json" hidden>
+      </div>
+      <div class="hint center">Portrait-first. Your progress is saved on this device.<br>Engine: Phaser (MIT) · Font: Lilita One (OFL)</div>
+    </div>
+  </section>
+
+  <section id="page" class="screen">
+    <div class="shead"><button class="back tap" id="page-back" aria-label="Back">‹</button><h2 class="outline" id="page-title"></h2><span id="page-sub"></span></div>
+    <div class="scroll" id="page-body"></div>
+  </section>
+
+  <section id="results" class="screen">
+    <div class="scroll"><div class="res-box panel">
+      <div class="res-title" id="r-title">VICTORY</div>
+      <div class="res-score" id="r-score">3 – 1</div>
+      <div id="r-stars" class="res-stars hidden"></div>
+      <div class="res-row">
+        <div class="pill trophy big" id="r-trophy">+8</div>
+        <div class="pill coin big" id="r-coins">+25</div>
+        <div class="pill big" id="r-xp">+40 XP</div>
+      </div>
+      <div id="r-stats" class="rstats"></div>
+      <div id="r-capture" class="capture hidden"><div class="cap-card" id="r-cap-card"></div><div class="cap-text" id="r-cap-text"></div></div>
+      <div class="res-note" id="r-note"></div>
+      <div class="res-note" id="r-rewards"></div>
+      <div id="r-ask" class="ask hidden">
+        <div id="r-ask-q">Did that clone play like them?</div>
+        <div class="row"><button class="btn small green tap" data-a="yes">Yes!</button><button class="btn small ghost tap" data-a="sort of">Sort of</button><button class="btn small red tap" data-a="no">Not really</button></div>
+      </div>
+      <button class="battle inline tap" id="r-again"><div class="bt">PLAY AGAIN</div></button>
+      <div class="row">
+        <button class="btn purple tap" id="r-share">📤 Share my clone</button>
+        <button class="btn blue tap hidden" id="r-menu">Back</button>
+        <button class="btn ghost tap" id="r-home">Home</button>
+      </div>
+    </div></div>
+  </section>
+
+  <nav class="tabs" id="tabs">
+    <button class="tab tap" data-tab="skins"><svg viewBox="0 0 32 32"><path d="M16 3 28 13 16 29 4 13Z" fill="#b36bff" stroke="#05060f" stroke-width="2"/><path d="M4 13h24M11 13l5 16 5-16M10 6l1 7m11-7-1 7" stroke="#e8d4ff" stroke-width="1.5" fill="none"/></svg><span>Skins</span></button>
+    <button class="tab tap" data-tab="select"><img src="assets/por_blaster.png" alt=""><span>Brawlers</span></button>
+    <button class="tab tap on" data-tab="home"><svg viewBox="0 0 32 32"><g stroke="#05060f" stroke-width="2" stroke-linejoin="round"><path d="M5 4h4l14 14-3 3L6 7Z" fill="#9ff3ff"/><path d="M27 4h-4L9 18l3 3L26 7Z" fill="#ffd23f"/><path d="M6 20l6 6-2 2-6-6ZM26 20l-6 6 2 2 6-6Z" fill="#ff3d8b"/></g></svg><span>Battle</span></button>
+    <button class="tab tap" data-tab="deck"><svg viewBox="0 0 32 32"><rect x="5" y="7" width="14" height="19" rx="3" fill="#29e3ff" stroke="#05060f" stroke-width="2" transform="rotate(-10 12 16)"/><rect x="13" y="6" width="14" height="19" rx="3" fill="#ff5fc8" stroke="#05060f" stroke-width="2" transform="rotate(8 20 15)"/><circle cx="20" cy="14" r="3" fill="#fff"/></svg><span>Clones</span></button>
+    <button class="tab tap" data-tab="quests"><img src="assets/ic_quest.png" alt=""><span>Quests</span><i class="dot" id="h-qdot"></i></button>
+  </nav>
+</div>
+
+<div id="tutbar" class="hidden" role="status" aria-live="polite"><div id="tut-step"></div><div id="tut-text"></div><button class="btn small ghost tap" id="tut-skip">Skip</button></div>
+<div id="welcome" class="hidden" role="dialog" aria-modal="true" aria-label="Welcome to Doppel"><div class="wbox panel"><img src="assets/logo.png" alt="DOPPEL"><div>Every player has a <b>clone</b> that learns how they play. Capture clones, build a deck, and drop them into battle.</div><button class="battle inline tap" id="w-start"><div class="bt">TUTORIAL</div></button><button class="btn ghost tap" id="w-skip">Skip</button></div></div>
+<div id="pausemenu" class="hidden" role="dialog" aria-modal="true" aria-label="Match paused"><div class="pausebox panel cyan">
+  <h2 class="outline">Paused</h2>
+  <div class="hint center">Your match is frozen. Nothing is lost.</div>
+  <button class="battle inline tap" id="p-resume"><div class="bt">RESUME</div></button>
+  <div class="row"><button class="btn small ghost tap" id="p-settings">Settings</button><button class="btn small red tap" id="p-leave">Leave match</button></div>
+  <div class="hint center" id="p-tip"></div>
+</div></div>
+<div id="confirm" class="hidden" role="alertdialog" aria-modal="true" aria-labelledby="confirm-text"><div class="pausebox panel cyan"><div id="confirm-text"></div><div class="row"><button class="btn small red tap" id="confirm-yes">Yes</button><button class="btn small ghost tap" id="confirm-no">Cancel</button></div></div></div>
+<div id="rotate"><div class="phone">📱</div><div>Rotate your phone</div><small>Doppel plays upright (portrait)</small></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="loading">Loading…</div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
