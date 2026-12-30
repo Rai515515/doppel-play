@@ -295,13 +295,14 @@ export function ensureWall(scene, id, w, variant = 0) {
 
 // ---------- bushes ----------
 export const BUSH_PAD = 12;
-const BUSH_HUE = { foundry: '#c9963f', reactor: '#8e5b9e', frost: '#6fc4e0', crossroads: '#3fbfa8' };
+const BUSH_HUE = { foundry: '#c9963f', reactor: '#7d3f94', frost: '#6fc4e0', crossroads: '#3fbfa8' };
 // The painted clump art, scattered with overlap over a leafy base that covers the whole hiding area.
 export function paintBush(c, clump, id, tint, w, h, seed = 1) {
   const P = BUSH_PAD, r = rng(seed * 131 + w * 7 + h + 3), col = css(tint);
   const tinted = c.canvas.ownerDocument.createElement('canvas'); tinted.width = clump.width; tinted.height = clump.height;
   const t = tinted.getContext('2d'); t.drawImage(clump, 0, 0);
-  if (BUSH_HUE[id]) { t.globalCompositeOperation = 'color'; t.fillStyle = BUSH_HUE[id]; t.fillRect(0, 0, clump.width, clump.height); } // new hue, painted light and shade kept
+  if (BUSH_HUE[id]) { t.globalCompositeOperation = 'color'; t.fillStyle = BUSH_HUE[id]; t.fillRect(0, 0, clump.width, clump.height); // new hue, painted light and shade kept
+    if (id === 'reactor') { t.globalCompositeOperation = 'multiply'; t.fillStyle = '#a58cbc'; t.fillRect(0, 0, clump.width, clump.height); } } // else it reads as grey static
   else { t.globalCompositeOperation = 'multiply'; t.fillStyle = col; t.fillRect(0, 0, clump.width, clump.height); }
   t.globalCompositeOperation = 'destination-in'; t.drawImage(clump, 0, 0);
   c.fillStyle = 'rgba(8,30,28,0.82)'; rrect(c, P - 2, P - 2, w + 4, h + 4, 20); c.fill();
